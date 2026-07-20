@@ -85,6 +85,14 @@ public class AuthorityRuleController {
         }
         try {
             List<AuthorityRuleEntity> rules = authorityRuleNacosProvider.getRules(app);
+            if (rules != null && !rules.isEmpty()) {
+                for (AuthorityRuleEntity entity : rules) {
+                    entity.setApp(app);
+                    entity.setIp(ip);
+                    entity.setPort(port);
+                }
+            }
+            rules = repository.saveAll(rules);
             return Result.ofSuccess(rules);
         } catch (Throwable throwable) {
             logger.error("Error when querying authority rules", throwable);
@@ -151,13 +159,25 @@ public class AuthorityRuleController {
         if (id == null || id <= 0) {
             return Result.ofFail(-1, "Invalid id");
         }
+        AuthorityRuleEntity oldEntity = repository.findById(id);
+        if (oldEntity == null) {
+            return Result.ofFail(-1, "id " + id + " does not exist");
+        }
+        if (entity == null) {
+            return Result.ofFail(-1, "invalid body");
+        }
+
+        entity.setApp(oldEntity.getApp());
+        entity.setIp(oldEntity.getIp());
+        entity.setPort(oldEntity.getPort());
         Result<AuthorityRuleEntity> checkResult = checkEntityInternal(entity);
         if (checkResult != null) {
             return checkResult;
         }
+
         entity.setId(id);
         Date date = new Date();
-        entity.setGmtCreate(null);
+        entity.setGmtCreate(oldEntity.getGmtCreate());
         entity.setGmtModified(date);
         try {
             entity = repository.save(entity);
